@@ -483,30 +483,63 @@ abstract class Stage : Activity() {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val root =
             frame().apply {
-                background = ColorDrawable(Color.BLACK)
+                background = ColorDrawable(if (tv) 0xc8000000.toInt() else Color.BLACK)
                 rtl()
+                if (tv) {
+                    isClickable = true
+                    setOnClickListener { d.dismiss() }
+                }
             }
         val picture =
             art(url, true).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setOnClickListener { d.dismiss() }
             }
-        root.addView(picture, FrameLayout.LayoutParams(MATCH, MATCH))
-        val bar = row().apply { pad(12, 8) }
-        val caption =
-            label(title, 16, WHITE, true, 2).apply {
-                background = shape(0x99000000.toInt(), 12)
-                pad(12, 6)
-            }
         val close =
             btn("بستن", Icon.Close, Skin.Glass, true) { d.dismiss() }.apply {
                 contentDescription = "بستن تصویر"
                 tag = "imageViewerClose"
             }
-        bar.add(caption, 0, WRAP, 1f)
-        bar.space(10)
-        bar.add(close, WRAP)
-        root.layer(bar, MATCH, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL, side = dp(12), top = dp(10))
+        var panel: View? = null
+        if (tv) {
+            val caption = label(title, 16, WHITE, true, 2)
+            val card =
+                col().apply {
+                    background = shape(0xff111115.toInt(), 18)
+                    clipToOutline = true
+                    isClickable = true
+                }
+            val head = row().apply { pad(14, 8) }
+            head.add(caption, 0, WRAP, 1f)
+            head.space(10)
+            head.add(close, WRAP)
+            card.add(head, MATCH, WRAP)
+            card.add(picture, MATCH, 0, 1f)
+            val width = minOf((sw * .72f).roundToInt(), 760, sw - 48).coerceAtLeast(280)
+            val imageHeight = (width * 9f / 16f).roundToInt().coerceAtMost(sh - 150)
+            val height = (imageHeight + 58).coerceAtMost(sh - 24)
+            root.addView(card, FrameLayout.LayoutParams(dp(width), dp(height), Gravity.CENTER))
+            panel = card
+        } else {
+            root.addView(picture, FrameLayout.LayoutParams(MATCH, MATCH))
+            val bar = row().apply { pad(12, 8) }
+            val caption =
+                label(title, 16, WHITE, true, 2).apply {
+                    background = shape(0x99000000.toInt(), 12)
+                    pad(12, 6)
+                }
+            bar.add(caption, 0, WRAP, 1f)
+            bar.space(10)
+            bar.add(close, WRAP)
+            root.layer(
+                bar,
+                MATCH,
+                WRAP,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                side = dp(12),
+                top = dp(10),
+            )
+        }
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val safe =
                 insets.getInsets(
@@ -517,8 +550,8 @@ abstract class Stage : Activity() {
         }
         d.setContentView(root)
         d.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.BLACK))
-            setDimAmount(1f)
+            setBackgroundDrawable(ColorDrawable(if (tv) Color.TRANSPARENT else Color.BLACK))
+            setDimAmount(if (tv) .65f else 1f)
             decorView.rtl()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 val lp = attributes
@@ -537,6 +570,12 @@ abstract class Stage : Activity() {
                 systemBarsBehavior =
                     WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 hide(WindowInsetsCompat.Type.systemBars())
+            }
+            panel?.let { card ->
+                card.alpha = 0f
+                card.scaleX = .96f
+                card.scaleY = .96f
+                card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(190).start()
             }
             if (tv || !w.decorView.isInTouchMode) close.requestFocus()
         }

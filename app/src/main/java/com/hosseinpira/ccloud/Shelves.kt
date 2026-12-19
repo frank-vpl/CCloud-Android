@@ -169,7 +169,10 @@ fun MainActivity.toggle(f: Film) {
 
 fun MainActivity.hero(f: Film, items: List<Film> = listOf(f)) {
     val height =
-        if (wide) (sh * .55).roundToInt().coerceIn(260, 415)
+        if (wide)
+            (sh * (if (tv) .62 else .55))
+                .roundToInt()
+                .coerceIn(if (tv) 300 else 260, 415)
         else (sw * 1.15).roundToInt().coerceIn(345, 520)
     val factor = resources.configuration.fontScale
     val hero =
@@ -345,8 +348,9 @@ private fun MainActivity.heroCard(
         mark(save, if (yes) Icon.Check else Icon.Plus, WHITE, if (compact) 22 else 19)
     }
     favoriteWatchers.getOrPut(f.key) { mutableListOf() }.add { yes -> paintSave(yes) }
+    val controlGap = if (wide) 16 else 9
     controls.add(play, WRAP)
-    controls.space(9)
+    controls.space(controlGap)
     controls.add(save, WRAP)
     val buttons = mutableListOf<View>(play, save)
     if (detail) {
@@ -355,7 +359,7 @@ private fun MainActivity.heroCard(
                     imageViewer(heroImage, f.name)
                 }
                 .apply { tag = "image" }
-        controls.space(9)
+        controls.space(controlGap)
         controls.add(viewImage, WRAP)
         buttons.add(viewImage)
     }
@@ -363,7 +367,7 @@ private fun MainActivity.heroCard(
         val details =
             btn("جزئیات", Icon.Info, Skin.Glass, true) { go(Tab.DETAIL, f) }
                 .apply { tag = "heroDetails" }
-        controls.space(9)
+        controls.space(controlGap)
         controls.add(details, WRAP)
         buttons.add(details)
     }
@@ -484,34 +488,181 @@ private fun MainActivity.shelf(title: String, dest: Tab, list: List<Film>) {
     body.add(strip(row))
 }
 
+private fun MainActivity.gridRow(
+    chunk: List<Film>,
+    width: Int,
+    animateFrom: Int = -1,
+): Pair<LinearLayout, MutableList<View>> {
+    val line =
+        row().apply {
+            pad(gap - 4, 5)
+            gravity = Gravity.TOP or Gravity.RIGHT
+        }
+    val cards =
+        chunk.mapIndexed { i, f ->
+                if (i > 0) line.space(5)
+                val card = poster(f, width)
+                if (animateFrom >= 0) {
+                    card.alpha = 0f
+                    card.translationY = dp(14).toFloat()
+                }
+                line.add(card, dp(width))
+                card
+            }
+            .toMutableList()
+    band(*cards.toTypedArray())
+    if (animateFrom >= 0) {
+        cards.forEachIndexed { i, card ->
+            card.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(((animateFrom + i) * 24L).coerceAtMost(260L))
+                .setDuration(220)
+                .start()
+        }
+    }
+    return line to cards
+}
+
 fun MainActivity.grid(list: List<Film>) {
+    val s = screen
     val available = contentWidth - 2 * gap + 8
     val count = (available / (if (wide) 135 else 108)).coerceIn(2, 9)
     val width = (available - (count - 1) * 5) / count
-    list.take(screen.limit).chunked(count).forEach { chunk ->
-        val line =
-            row().apply {
-                pad(gap - 4, 5)
-                gravity = Gravity.TOP or Gravity.RIGHT
-            }
-        val cards =
-            chunk.mapIndexed { i, f ->
-                if (i > 0) line.space(5)
-                poster(f, width).also { line.add(it, dp(width)) }
-            }
-        band(*cards.toTypedArray())
-        body.add(line)
+    gridColumns = count
+    gridCardWidth = width
+    gridRendered = 0
+    gridLastRow = null
+    gridLastRowBandIndex = -1
+    gridLastRowCards = null
+    val box = col()
+    gridBox = box
+    list.take(s.limit).chunked(count).forEach { chunk ->
+        val (line, cards) = gridRow(chunk, width)
+        box.add(line)
+        gridRendered += chunk.size
+        gridLastRow = line
+        gridLastRowCards = cards
+        gridLastRowBandIndex = bands.size - 1
     }
-    if (list.size > screen.limit)
+    body.add(box)
+    if (list.size > s.limit)
         actions(
             btn("نمایش بیشتر", Icon.Plus) {
-                screen.limit += 60
+                s.limit += 60
                 draw()
             }
         )
-    if (screen.busy.isNotEmpty()) loading()
-    else if (list.isEmpty() && screen.errors.isEmpty())
+    val paged =
+        tab in listOf(Tab.MOVIES, Tab.SERIES, Tab.COUNTRIES) &&
+            (s.more || s.busy.isNotEmpty())
+    if (paged) {
+        val slot = frame()
+        val loader = row().apply { gravity = Gravity.CENTER }
+        loader.add(ProgressBar(this), dp(22), dp(22))
+        loader.space(10)
+        val text =
+            label(
+                if (s.busy.isNotEmpty() && list.isEmpty()) "در حال دریافت…"
+                else "در حال بارگذاری صفحهٔ بعد…",
+                13,
+                muted,
+            )
+        loader.add(text, WRAP)
+        slot.layer(loader, WRAP, WRAP, Gravity.CENTER)
+        loader.visibility = if (s.busy.isNotEmpty()) View.VISIBLE else View.INVISIBLE
+        gridFooter = slot
+        gridLoading = loader
+        gridLoadingText = text
+        body.add(slot, MATCH, dp(if (tv) 60 else 54))
+    } else if (s.busy.isNotEmpty()) loading()
+    else if (list.isEmpty() && s.errors.isEmpty())
         note("موردی پیدا نشد", "عبارت جست‌وجو یا فیلترها را تغییر دهید.")
+}
+
+fun MainActivity.showPageLoading(): Boolean {
+    val loader = gridLoading ?: return false
+    if (gridFooter == null) return false
+    gridLoadingText?.text = "در حال بارگذاری صفحهٔ بعد…"
+    loader.animate().cancel()
+    if (loader.visibility == View.VISIBLE && loader.alpha >= .99f && loader.translationY == 0f)
+        return true
+    loader.visibility = View.VISIBLE
+    loader.alpha = 0f
+    loader.translationY = dp(8).toFloat()
+    loader.animate().alpha(1f).translationY(0f).setDuration(180).start()
+    return true
+}
+
+fun MainActivity.hidePageLoading() {
+    val loader = gridLoading ?: return
+    if (loader.visibility != View.VISIBLE) return
+    loader.animate().cancel()
+    loader
+        .animate()
+        .alpha(0f)
+        .setDuration(140)
+        .withEndAction {
+            if (loader === gridLoading && loader.visibility == View.VISIBLE && loader.alpha == 0f) {
+                loader.visibility = View.INVISIBLE
+                loader.alpha = 1f
+                loader.translationY = 0f
+            }
+        }
+        .start()
+}
+
+fun MainActivity.appendGridPage(): Boolean {
+    val box = gridBox ?: return false
+    val s = screen
+    val list = s.movies
+    val start = gridRendered.coerceAtMost(list.size)
+    hidePageLoading()
+    if (list.size <= start) return true
+    val pending = list.subList(start, list.size)
+    gridRendered = list.size
+    s.limit = maxOf(s.limit, list.size)
+    val cols = gridColumns.coerceAtLeast(2)
+    val width = gridCardWidth
+    var rest = pending
+    val last = gridLastRow
+    val lastCards = gridLastRowCards
+    val bandIndex = gridLastRowBandIndex
+    if (
+        last != null &&
+            lastCards != null &&
+            bandIndex in bands.indices &&
+            lastCards.size < cols
+    ) {
+        val fill = rest.take(cols - lastCards.size)
+        fill.forEachIndexed { i, f ->
+            if (last.childCount > 0) last.space(5)
+            val card = poster(f, width)
+            card.alpha = 0f
+            card.translationY = dp(14).toFloat()
+            last.add(card, dp(width))
+            lastCards.add(card)
+            card.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(i * 24L)
+                .setDuration(220)
+                .start()
+        }
+        bands[bandIndex] = lastCards.toList()
+        gridLastRowBandIndex = bandIndex
+        gridLastRowCards = lastCards
+        gridLastRow = last
+        rest = rest.drop(fill.size)
+    }
+    rest.chunked(cols).forEachIndexed { rowIndex, chunk ->
+        val (line, cards) = gridRow(chunk, width, animateFrom = rowIndex * cols)
+        box.add(line)
+        gridLastRow = line
+        gridLastRowCards = cards
+        gridLastRowBandIndex = bands.size - 1
+    }
+    return true
 }
 
 fun MainActivity.searchBar(hint: String, submit: (String) -> Unit) {

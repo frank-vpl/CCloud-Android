@@ -4,7 +4,6 @@ import android.content.*
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable.Orientation.*
-import android.graphics.drawable.StateListDrawable
 import android.os.*
 import android.view.*
 import android.view.KeyEvent.*
@@ -68,6 +67,16 @@ class MainActivity : Stage() {
     private var lastCard: View? = null
     private var railWrap: ScrollView? = null
     private var menuLabel: TextView? = null
+    var gridBox: LinearLayout? = null
+    var gridFooter: View? = null
+    var gridLoading: View? = null
+    var gridLoadingText: TextView? = null
+    var gridColumns = 0
+    var gridCardWidth = 0
+    var gridRendered = 0
+    var gridLastRow: LinearLayout? = null
+    var gridLastRowBandIndex = -1
+    var gridLastRowCards: MutableList<View>? = null
     private var wasPlaying = false
     var exportText = ""
     var exportJob: Job? = null
@@ -208,6 +217,7 @@ class MainActivity : Stage() {
     fun load(force: Boolean = false, more: Boolean = false) {
         val s = screen
         if (more && s.busy.isNotEmpty()) return
+        val retryPage = more && s.errors.isNotEmpty()
         if (!more) {
             s.revision++
             s.page = 0
@@ -279,15 +289,24 @@ class MainActivity : Stage() {
                             }
                     }
                 }
-                if (s === screen)
-                    draw(
-                        preferHero =
-                            tab == Tab.HOME &&
-                                s.slide == 0 &&
-                                first &&
-                                window.decorView.findFocus()?.tag in
-                                    listOf(null, "initial", "nav:HOME")
-                    )
+                if (s === screen) {
+                    val appended =
+                        more &&
+                            p != null &&
+                            kind in listOf(Kind.MOVIE, Kind.SERIES, Kind.COUNTRY) &&
+                            appendGridPage()
+                    if (appended) {
+                        if (::viewport.isInitialized) viewport.post { maybeLoadMore() }
+                    } else
+                        draw(
+                            preferHero =
+                                tab == Tab.HOME &&
+                                    s.slide == 0 &&
+                                    first &&
+                                    window.decorView.findFocus()?.tag in
+                                        listOf(null, "initial", "nav:HOME")
+                        )
+                }
             }
         }
         when (tab) {
@@ -302,7 +321,11 @@ class MainActivity : Stage() {
             Tab.DETAIL -> s.film?.takeIf { it.series }?.let { ask(Kind.SEASONS, it.id) }
             else -> {}
         }
-        draw(more || force)
+        if (more) {
+            if (!retryPage && showPageLoading()) {
+                // keep the list and scroll position untouched while the next page loads
+            } else draw(true)
+        } else draw(force)
     }
 
     fun rememberView() {
@@ -334,6 +357,16 @@ class MainActivity : Stage() {
         rails.clear()
         progress.clear()
         lastCard = null
+        gridBox = null
+        gridFooter = null
+        gridLoading = null
+        gridLoadingText = null
+        gridColumns = 0
+        gridCardWidth = 0
+        gridRendered = 0
+        gridLastRow = null
+        gridLastRowBandIndex = -1
+        gridLastRowCards = null
         val root =
             frame().apply {
                 setBackgroundColor(bg)
@@ -468,20 +501,7 @@ class MainActivity : Stage() {
                     if (wide) textSize = 0f
                     mark(this, dest.icon, color, iconSize, true)
                     focus(this, 0, if (wide) 16 else 14, if (wide) 1.04f else 1.015f) { go(dest) }
-                    if (wide) {
-                        background =
-                            StateListDrawable().apply {
-                                addState(
-                                    intArrayOf(android.R.attr.state_pressed),
-                                    shape(0xff9f1024.toInt(), 16),
-                                )
-                                addState(
-                                    intArrayOf(android.R.attr.state_focused),
-                                    shape(if (active) 0x40ff1234 else 0x33ff1234, 16),
-                                )
-                                addState(intArrayOf(), shape(if (active) 0x1fff1234 else 0, 16))
-                            }
-                    }
+                    if (wide) background = null
                     val animation = onFocusChangeListener
                     setOnFocusChangeListener { view, on ->
                         animation?.onFocusChange(view, on)

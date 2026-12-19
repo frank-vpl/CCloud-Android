@@ -84,7 +84,7 @@
   - [Verification certificate](#verification-certificate)
 - [Changelog](#changelog)
   - [Unreleased (current `master`)](#unreleased-current-master)
-  - [Version 2.2.7](#version-227)
+  - [Version 2.2.8](#version-228)
   - [Version 2.2.5](#version-225)
 - [Credits and License](#credits-and-license)
 - [Developer and Support](#developer-and-support)
@@ -99,7 +99,7 @@ Looking for the desktop experience? Download **CCloud-GUI** for **Windows, Linux
 
 The app targets Android 6.0 (API 23) and above, compiles against API 37, and ships as a **universal APK** with no separate CPU-architecture packages. The interface is Persian and stays right-to-left even when the device language is English; original titles and links are always shown in their native script.
 
-> **Project status:** version `2.2.7` is the current release. Everything in this document describes the codebase on `master`, including improvements queued for the next version.
+> **Project status:** version `2.2.8` is the current release. Everything in this document describes the codebase on `master`, including improvements queued for the next version.
 
 ---
 
@@ -136,7 +136,7 @@ Every release provides two files:
 | `CCloud-{version}-universal.apk` | Universal APK that runs on all supported CPU architectures. No ABI-specific package is required. |
 | `CCloud-{version}-universal.apk.sha256` | SHA-256 checksum for verifying the downloaded APK. |
 
-For the current release (`2.2.7`) the artifact names are `CCloud-2.2.7-universal.apk` and `CCloud-2.2.7-universal.apk.sha256`.
+For the current release (`2.2.8`) the artifact names are `CCloud-2.2.8-universal.apk` and `CCloud-2.2.8-universal.apk.sha256`.
 
 ### Phone or tablet
 
@@ -156,13 +156,13 @@ For the current release (`2.2.7`) the artifact names are `CCloud-2.2.7-universal
 Linux or macOS:
 
 ```sh
-sha256sum -c CCloud-2.2.7-universal.apk.sha256
+sha256sum -c CCloud-2.2.8-universal.apk.sha256
 ```
 
 Windows PowerShell:
 
 ```powershell
-Get-FileHash .\CCloud-2.2.7-universal.apk -Algorithm SHA256
+Get-FileHash .\CCloud-2.2.8-universal.apk -Algorithm SHA256
 ```
 
 Compare the printed digest with the contents of the `.sha256` file.
@@ -273,7 +273,7 @@ This repository hosts the **Android** app. For desktop computers, use the compan
 ### In-App Updates
 
 - **Update checker** in Settings queries the latest stable release of `frank-vpl/CCloud-Android` through the public GitHub Releases API.
-- **Strict validation:** update tags must be numeric versions such as `v2.2.7` or `2.2.10`; pre-releases, drafts, malformed tags, and unexpected hosts or repository pages are rejected.
+- **Strict validation:** update tags must be numeric versions such as `v2.2.8` or `2.2.10`; pre-releases, drafts, malformed tags, and unexpected hosts or repository pages are rejected.
 - **Universal APK only:** only an asset named like `CCloud-{version}-universal.apk` from the matching release URL is accepted; architecture-specific or foreign assets are ignored.
 - **Changelog and download handoff:** when a newer version is available, the app shows release details and helps you download the APK.
 - **No secrets in the app:** update checks never use the catalog server, private keys, or GitHub tokens.
@@ -350,7 +350,7 @@ This repository hosts the **Android** app. For desktop computers, use the compan
 | --- | --- |
 | **App name** | CCloud |
 | **Package / application ID** | `com.hosseinpira.ccloud` |
-| **Version** | `2.2.7` |
+| **Version** | `2.2.8` |
 | **Version code** | `20206` |
 | **Minimum Android** | 6.0 Marshmallow (API 23) |
 | **Target / compile Android** | API 37 |
@@ -581,7 +581,7 @@ For a step-by-step English walkthrough of keystore setup and signing, see [GITHU
 - **Download method chooser with external managers:** movie and series downloads can be sent to the built-in downloader, IDM, Gopeed, or AB Download Manager, with a localized fallback sheet when the chosen external app is unavailable.
 - **Developer contact in Settings:** added Telegram (`@h3dev`, opens in browser) and email (`h3dev.pira@gmail.com`) with send, copy, and open options.
 
-### Version 2.2.7
+### Version 2.2.8
 
 - The player's top-left button shows an exit icon in fullscreen and an enter icon in normal mode; toggling works by tapping it, double-tapping the center of the video, or pressing `F` / `F11`.
 - Returning to fullscreen frees status/navigation bar insets and keeps controls clear of display cutouts.
