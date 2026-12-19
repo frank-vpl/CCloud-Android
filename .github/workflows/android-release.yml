@@ -1,11 +1,12 @@
-name: ساخت و امضای سی‌کلاد
+
+name: Build and Sign CCloud
 
 on:
   workflow_dispatch:
     inputs:
       publish:
         type: boolean
-        description: «انتشار عمومی» را فقط برای نسخهٔ جدید فعال کنید
+        description: Enable public release only for a new version
         required: false
         default: false
 
@@ -18,29 +19,35 @@ concurrency:
 
 jobs:
   build:
-    name: آزمون و ساخت بدون کلید
+    name: Test and Build Without Signing Key
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
     timeout-minutes: 50
+
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
-      - name: آماده‌سازی ابزارها
+
+      - name: Set Up Android Tools
         shell: bash
         run: |
           set -euo pipefail
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;36.0.0" "build-tools;37.0.0"
           chmod +x gradlew
-      - name: آزمون اندروید ۶ تا ۱۳
+
+      - name: Test Android 6 Through 13
         run: ./gradlew --no-daemon --max-workers=2 -Plegacy=true :app:testDebugUnitTest
-      - name: آزمون اندروید ۱۴ تا ۱۷ و ساخت نسخهٔ انتشار
+
+      - name: Test Android 14 Through 17 and Build Release APK
         run: ./gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest :app:assembleRelease
-      - name: تحویل بستهٔ بدون امضا به مرحلهٔ امضا
+
+      - name: Upload Unsigned APK for Signing
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-apk
@@ -50,33 +57,45 @@ jobs:
           compression-level: 0
 
   sign:
-    name: امضا با کلید خصوصی در محیط جداگانه
+    name: Sign APK in Isolated Environment
     runs-on: ubuntu-24.04
     needs: build
     timeout-minutes: 12
+
     outputs:
       version: ${{ steps.identify.outputs.version }}
+
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: unsigned-apk
           path: unsigned
-      - name: بررسی مشخصات بسته
+
+      - name: Verify APK Metadata
         id: identify
         shell: bash
         run: |
           set -euo pipefail
+
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0"
+
           tools="$ANDROID_HOME/build-tools/37.0.0"
           apk=unsigned/app-release-unsigned.apk
+
           info=$("$tools/aapt2" dump badging "$apk")
+
           grep -q "^package: name='com.hosseinpira.ccloud' " <<< "$info"
           grep -q "^leanback-launchable-activity:" <<< "$info"
+
           version=$(sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p" <<< "$info")
+
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
           echo "version=$version" >> "$GITHUB_OUTPUT"
+
           "$tools/zipalign" -f -P 16 4 "$apk" "$RUNNER_TEMP/aligned.apk"
-      - name: امضای بسته با کلید در پوشهٔ موقت
+
+      - name: Sign APK Using Temporary Keystore
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -84,38 +103,65 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           VERSION: ${{ steps.identify.outputs.version }}
+
         run: |
           set -euo pipefail
           umask 077
-          : "${KEYSTORE_BASE64:?KEYSTORE_BASE64}" "${KEYSTORE_PASSWORD:?KEYSTORE_PASSWORD}"
-          : "${KEY_ALIAS:?KEY_ALIAS}" "${KEY_PASSWORD:?KEY_PASSWORD}"
+
+          : "${KEYSTORE_BASE64:?KEYSTORE_BASE64}"
+          : "${KEYSTORE_PASSWORD:?KEYSTORE_PASSWORD}"
+          : "${KEY_ALIAS:?KEY_ALIAS}"
+          : "${KEY_PASSWORD:?KEY_PASSWORD}"
+
           store=$(mktemp "$RUNNER_TEMP/ccloud-XXXXXX.p12")
+
           trap 'rm -f -- "$store"' EXIT
+
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$store"
           unset KEYSTORE_BASE64
+
           mkdir -p signed
+
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
-            --ks "$store" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
-            --v1-signing-enabled true --v2-signing-enabled true \
-            --v3-signing-enabled true --v4-signing-enabled false \
-            --out "signed/CCloud-$VERSION-universal.apk" "$RUNNER_TEMP/aligned.apk"
-      - name: بررسی امضا و تطبیق گواهی با نسخهٔ قبلی
+            --ks "$store" \
+            --ks-type PKCS12 \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --v4-signing-enabled false \
+            --out "signed/CCloud-$VERSION-universal.apk" \
+            "$RUNNER_TEMP/aligned.apk"
+
+      - name: Verify Signature and Match Previous Certificate
         shell: bash
         env:
           VERSION: ${{ steps.identify.outputs.version }}
+
         run: |
           set -euo pipefail
+
           tools="$ANDROID_HOME/build-tools/37.0.0"
+
           cd signed
+
           apk="CCloud-$VERSION-universal.apk"
+
           "$tools/zipalign" -c -P 16 4 "$apk"
-          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/cert.txt"
+
+          "$tools/apksigner" verify --verbose --print-certs "$apk" \
+            > "$RUNNER_TEMP/cert.txt"
+
           for scheme in 1 2 3; do
             grep -Eq "^Verified using v$scheme scheme .*: true$" "$RUNNER_TEMP/cert.txt"
           done
+
           grep -Eq 'certificate SHA-256 digest: 7f02aa995289dea011c57ab2c3a56866e3fdca359946d121d8e38d8971da966b$' "$RUNNER_TEMP/cert.txt"
+
           sha256sum "$apk" > "$apk.sha256"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: CCloud-${{ steps.identify.outputs.version }}-universal
@@ -127,28 +173,38 @@ jobs:
           retention-days: 30
 
   publish:
-    name: انتشار عمومی با انتخاب صریح
+    name: Publish Public Release with Explicit Approval
     if: inputs.publish && github.repository == 'frank-vpl/CCloud-Android'
     runs-on: ubuntu-24.04
     needs: sign
     permissions:
       contents: write
     timeout-minutes: 8
+
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: CCloud-${{ needs.sign.outputs.version }}-universal
           path: signed
-      - name: ایجاد انتشار پایدار برای بررسی نسخه در برنامه
+
+      - name: Create Stable Release for In-App Version Checks
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.sign.outputs.version }}
+
         run: |
           set -euo pipefail
+
           cd signed
+
           apk="CCloud-$VERSION-universal.apk"
+
           sha256sum -c "$apk.sha256"
+
           gh release create "v$VERSION" "$apk" "$apk.sha256" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "CCloud $VERSION" --generate-notes --latest
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "CCloud $VERSION" \
+            --generate-notes \
+            --latest
