@@ -350,8 +350,6 @@ This repository hosts the **Android** app. For desktop computers, use the compan
 | --- | --- |
 | **App name** | CCloud |
 | **Package / application ID** | `com.hosseinpira.ccloud` |
-| **Version** | `2.2.8` |
-| **Version code** | `20206` |
 | **Minimum Android** | 6.0 Marshmallow (API 23) |
 | **Target / compile Android** | API 37 |
 | **Build Tools** | `37.0.0` |
