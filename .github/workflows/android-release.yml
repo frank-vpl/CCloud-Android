@@ -1,17 +1,19 @@
-
-name: Build and Sign CCloud
+name: Build and Sign CCloud for Android
 
 on:
   workflow_dispatch:
     inputs:
       publish:
         type: boolean
-        description: Enable public release only for a new version
+        description: Publish a new public GitHub release after signing
         required: false
         default: false
 
 permissions:
   contents: read
+
+env:
+  ANDROID_BUILD_TOOLS: "37.0.0"
 
 concurrency:
   group: ccloud-android-release
@@ -19,35 +21,81 @@ concurrency:
 
 jobs:
   build:
-    name: Test and Build Without Signing Key
+    name: Test and build the unsigned APK
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
     timeout-minutes: 50
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the selected commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Set Up Android Tools
+      - name: Prepare Android SDK 37 and the Gradle wrapper
         shell: bash
         run: |
           set -euo pipefail
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;36.0.0" "build-tools;37.0.0"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          : "${sdk:?Android SDK directory is not configured}"
+          platform="$sdk/platforms/android-37.0"
+          alias_dir="$sdk/platforms/android-37"
+          tools="$sdk/build-tools/$ANDROID_BUILD_TOOLS"
+
+          # API 37 is published as android-37.0. Use the runner's SDK when present.
+          missing=()
+          if [[ ! -s "$platform/android.jar" && ! -s "$alias_dir/android.jar" ]]; then
+            missing+=("platforms;android-37.0")
+          fi
+          if [[ ! -x "$tools/aapt2" || ! -x "$tools/zipalign" || ! -x "$tools/apksigner" ]]; then
+            missing+=("build-tools;$ANDROID_BUILD_TOOLS")
+          fi
+
+          if (( ${#missing[@]} )); then
+            manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$manager" ]]; then
+              manager="$(command -v sdkmanager || true)"
+            fi
+            if [[ ! -x "$manager" ]]; then
+              echo "::error::Missing SDK packages (${missing[*]}) and sdkmanager is unavailable."
+              exit 1
+            fi
+            echo "Installing SDK packages: ${missing[*]}"
+            "$manager" --sdk_root="$sdk" "${missing[@]}"
+          fi
+
+          # Some Android Gradle Plugin versions also look up the integer path.
+          if [[ -s "$platform/android.jar" && ! -e "$alias_dir" && ! -L "$alias_dir" && -w "$sdk/platforms" ]]; then
+            ln -s android-37.0 "$alias_dir"
+          fi
+          if [[ ! -s "$platform/android.jar" && ! -s "$alias_dir/android.jar" ]]; then
+            echo "::error::Android SDK Platform 37.0 is missing under $sdk/platforms."
+            exit 1
+          fi
+          if [[ ! -x "$tools/aapt2" || ! -x "$tools/zipalign" || ! -x "$tools/apksigner" ]]; then
+            echo "::error::Android Build Tools $ANDROID_BUILD_TOOLS are incomplete."
+            exit 1
+          fi
+          if [[ ! -f gradlew || ! -s gradle/wrapper/gradle-wrapper.jar ]]; then
+            echo "::error::The Gradle wrapper is missing from the repository root."
+            exit 1
+          fi
           chmod +x gradlew
+          echo "Android SDK 37 and Build Tools $ANDROID_BUILD_TOOLS are ready."
 
-      - name: Test Android 6 Through 13
-        run: ./gradlew --no-daemon --max-workers=2 -Plegacy=true :app:testDebugUnitTest
+      - name: Test Android 6 through 13
+        run: ./gradlew --no-daemon --max-workers=2 --stacktrace -Plegacy=true :app:testDebugUnitTest
 
-      - name: Test Android 14 Through 17 and Build Release APK
-        run: ./gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest :app:assembleRelease
+      - name: Test Android 14 through 17 and build the release APK
+        run: ./gradlew --no-daemon --max-workers=2 --stacktrace :app:testDebugUnitTest :app:assembleRelease
 
-      - name: Upload Unsigned APK for Signing
+      - name: Upload the unsigned APK for signing
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-apk
@@ -57,7 +105,7 @@ jobs:
           compression-level: 0
 
   sign:
-    name: Sign APK in Isolated Environment
+    name: Sign the APK on an isolated runner
     runs-on: ubuntu-24.04
     needs: build
     timeout-minutes: 12
@@ -66,36 +114,65 @@ jobs:
       version: ${{ steps.identify.outputs.version }}
 
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Download the unsigned APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: unsigned-apk
           path: unsigned
 
-      - name: Verify APK Metadata
+      - name: Prepare signing tools and verify APK metadata
         id: identify
         shell: bash
         run: |
           set -euo pipefail
 
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          : "${sdk:?Android SDK directory is not configured}"
+          tools="$sdk/build-tools/$ANDROID_BUILD_TOOLS"
+          if [[ ! -x "$tools/aapt2" || ! -x "$tools/zipalign" || ! -x "$tools/apksigner" ]]; then
+            manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$manager" ]]; then
+              manager="$(command -v sdkmanager || true)"
+            fi
+            if [[ ! -x "$manager" ]]; then
+              echo "::error::Build Tools $ANDROID_BUILD_TOOLS and sdkmanager are unavailable."
+              exit 1
+            fi
+            "$manager" --sdk_root="$sdk" "build-tools;$ANDROID_BUILD_TOOLS"
+          fi
+          for tool in aapt2 zipalign apksigner; do
+            if [[ ! -x "$tools/$tool" ]]; then
+              echo "::error::Missing Android tool: $tools/$tool"
+              exit 1
+            fi
+          done
+          echo "SIGNING_TOOLS=$tools" >> "$GITHUB_ENV"
 
-          tools="$ANDROID_HOME/build-tools/37.0.0"
           apk=unsigned/app-release-unsigned.apk
 
           info=$("$tools/aapt2" dump badging "$apk")
 
-          grep -q "^package: name='com.hosseinpira.ccloud' " <<< "$info"
-          grep -q "^leanback-launchable-activity:" <<< "$info"
+          if ! grep -Fq "package: name='com.hosseinpira.ccloud' " <<< "$info"; then
+            echo "::error::The APK package name must be com.hosseinpira.ccloud."
+            exit 1
+          fi
+          if ! grep -q "^leanback-launchable-activity:" <<< "$info"; then
+            echo "::error::The APK is missing its Android TV launcher activity."
+            exit 1
+          fi
 
           version=$(sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p" <<< "$info")
 
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The APK versionName must use the major.minor.patch format."
+            exit 1
+          fi
 
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
           "$tools/zipalign" -f -P 16 4 "$apk" "$RUNNER_TEMP/aligned.apk"
 
-      - name: Sign APK Using Temporary Keystore
+      - name: Sign the APK with a temporary copy of the keystore
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -108,21 +185,23 @@ jobs:
           set -euo pipefail
           umask 077
 
-          : "${KEYSTORE_BASE64:?KEYSTORE_BASE64}"
-          : "${KEYSTORE_PASSWORD:?KEYSTORE_PASSWORD}"
-          : "${KEY_ALIAS:?KEY_ALIAS}"
-          : "${KEY_PASSWORD:?KEY_PASSWORD}"
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
 
           store=$(mktemp "$RUNNER_TEMP/ccloud-XXXXXX.p12")
 
           trap 'rm -f -- "$store"' EXIT
 
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$store"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$store"
           unset KEYSTORE_BASE64
 
           mkdir -p signed
 
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
+          "$SIGNING_TOOLS/apksigner" sign \
             --ks "$store" \
             --ks-type PKCS12 \
             --ks-key-alias "$KEY_ALIAS" \
@@ -135,7 +214,7 @@ jobs:
             --out "signed/CCloud-$VERSION-universal.apk" \
             "$RUNNER_TEMP/aligned.apk"
 
-      - name: Verify Signature and Match Previous Certificate
+      - name: Verify signatures and match the existing CCloud certificate
         shell: bash
         env:
           VERSION: ${{ steps.identify.outputs.version }}
@@ -143,7 +222,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          tools="$ANDROID_HOME/build-tools/37.0.0"
+          tools="$SIGNING_TOOLS"
 
           cd signed
 
@@ -155,14 +234,22 @@ jobs:
             > "$RUNNER_TEMP/cert.txt"
 
           for scheme in 1 2 3; do
-            grep -Eq "^Verified using v$scheme scheme .*: true$" "$RUNNER_TEMP/cert.txt"
+            if ! grep -Eq "^Verified using v$scheme scheme .*: true$" "$RUNNER_TEMP/cert.txt"; then
+              echo "::error::APK signature scheme v$scheme did not verify."
+              exit 1
+            fi
           done
 
-          grep -Eq 'certificate SHA-256 digest: 7f02aa995289dea011c57ab2c3a56866e3fdca359946d121d8e38d8971da966b$' "$RUNNER_TEMP/cert.txt"
+          # The signer label varies between Build Tools versions.
+          if ! grep -Eq 'certificate SHA-256 digest: 7f02aa995289dea011c57ab2c3a56866e3fdca359946d121d8e38d8971da966b$' "$RUNNER_TEMP/cert.txt"; then
+            echo "::error::The signing certificate does not match previous CCloud releases."
+            exit 1
+          fi
 
           sha256sum "$apk" > "$apk.sha256"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Upload the signed universal APK and checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: CCloud-${{ steps.identify.outputs.version }}-universal
           path: |
@@ -173,7 +260,7 @@ jobs:
           retention-days: 30
 
   publish:
-    name: Publish Public Release with Explicit Approval
+    name: Publish the release if requested
     if: inputs.publish && github.repository == 'frank-vpl/CCloud-Android'
     runs-on: ubuntu-24.04
     needs: sign
@@ -182,12 +269,13 @@ jobs:
     timeout-minutes: 8
 
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Download the verified APK and checksum
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: CCloud-${{ needs.sign.outputs.version }}-universal
           path: signed
 
-      - name: Create Stable Release for In-App Version Checks
+      - name: Create a stable GitHub release for in-app updates
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
