@@ -84,7 +84,7 @@
   - [Verification certificate](#verification-certificate)
 - [Changelog](#changelog)
   - [Unreleased (current `master`)](#unreleased-current-master)
-  - [Version 2.2.7](#version-226)
+  - [Version 2.2.7](#version-227)
   - [Version 2.2.5](#version-225)
 - [Credits and License](#credits-and-license)
 - [Developer and Support](#developer-and-support)
@@ -303,7 +303,7 @@ This repository hosts the **Android** app. For desktop computers, use the compan
 ## Tech Stack
 
 <p align="center">
-  <img src="https://skillicons.dev/icons?i=kotlin,android,java,gradle,git,github,githubactions" alt="Kotlin, Android, Java, Gradle, Git, GitHub, GitHub Actions" />
+  <img src="https://skillicons.dev/icons?i=kotlin,androidstudio,java,gradle,git,github,githubactions" />
 </p>
 
 <p align="center">
