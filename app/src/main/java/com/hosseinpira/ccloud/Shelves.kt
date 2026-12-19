@@ -163,7 +163,7 @@ fun Stage.progressBar(p: Int) =
 
 fun MainActivity.toggle(f: Film) {
     val yes = library.toggle(f)
-    draw()
+    favoriteWatchers[f.key]?.forEach { it(yes) }
     say(if (yes) "«${f.name}» به فهرست من اضافه شد" else "«${f.name}» از فهرست من حذف شد")
 }
 
@@ -172,7 +172,8 @@ fun MainActivity.hero(f: Film, items: List<Film> = listOf(f)) {
         if (wide) (sh * .55).roundToInt().coerceIn(260, 415)
         else (sw * 1.15).roundToInt().coerceIn(345, 520)
     val factor = resources.configuration.fontScale
-    val hero = if (items.size > 1) HeroCarousel(this) else frame()
+    val hero =
+        if (items.size > 1) HeroCarousel(this) else frame().apply { tag = "hero" }
     val owner = screen
     val rowIndex = bands.size
 
@@ -215,8 +216,16 @@ private fun MainActivity.heroCard(
             clipToOutline = true
         }
     heroBox.background = shape(BASE, if (wide) 0 else 18)
+    val heroImage = if (wide) f.backdrop.ifBlank { f.image } else f.image.ifBlank { f.backdrop }
+    val cover = art(heroImage, true)
+    if (detail)
+        cover.apply {
+            setOnClickListener { imageViewer(heroImage, f.name) }
+            contentDescription = "مشاهدهٔ تصویر ${f.name}"
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
     heroBox.layer(
-        art(if (wide) f.backdrop else f.image.ifEmpty { f.backdrop }, true),
+        cover,
         if (wide) dp((contentWidth * .68).toInt()) else MATCH,
         MATCH,
         Gravity.LEFT or Gravity.CENTER_VERTICAL,
@@ -319,20 +328,37 @@ private fun MainActivity.heroCard(
                 minWidth = dp(if (wide) 115 else 90)
             }
     val favorite = library.favorite(f)
+    val compact = !wide && sw < 355
     val save =
         btn(
                 if (favorite) "حذف از فهرست" else "فهرست من",
                 if (favorite) Icon.Check else Icon.Plus,
                 Skin.Glass,
-                !wide && sw < 355,
+                compact,
             ) {
                 toggle(f)
             }
             .apply { tag = "save" }
+    fun paintSave(yes: Boolean) {
+        save.text = if (compact) "" else if (yes) "حذف از فهرست" else "فهرست من"
+        save.contentDescription = if (yes) "حذف از فهرست" else "فهرست من"
+        mark(save, if (yes) Icon.Check else Icon.Plus, WHITE, if (compact) 22 else 19)
+    }
+    favoriteWatchers.getOrPut(f.key) { mutableListOf() }.add { yes -> paintSave(yes) }
     controls.add(play, WRAP)
     controls.space(9)
     controls.add(save, WRAP)
     val buttons = mutableListOf<View>(play, save)
+    if (detail) {
+        val viewImage =
+            btn("مشاهدهٔ تصویر", Icon.Expand, Skin.Glass, true) {
+                    imageViewer(heroImage, f.name)
+                }
+                .apply { tag = "image" }
+        controls.space(9)
+        controls.add(viewImage, WRAP)
+        buttons.add(viewImage)
+    }
     if (!detail && canPlay) {
         val details =
             btn("جزئیات", Icon.Info, Skin.Glass, true) { go(Tab.DETAIL, f) }
@@ -412,14 +438,17 @@ private fun MainActivity.poster(f: Film, w: Int): View {
     }
     val heart =
         label("", 13).apply {
-            val yes = library.favorite(f)
-            mark(this, if (yes) Icon.Loved else Icon.Heart, if (yes) RED else WHITE, 17)
-            contentDescription = if (yes) "حذف از فهرست" else "افزودن به فهرست"
             pad(7)
             background = shape(0xaa09090b.toInt(), 17)
             setOnClickListener { toggle(f) }
             isFocusable = false
         }
+    fun paintHeart(yes: Boolean) {
+        mark(heart, if (yes) Icon.Loved else Icon.Heart, if (yes) RED else WHITE, 17)
+        heart.contentDescription = if (yes) "حذف از فهرست" else "افزودن به فهرست"
+    }
+    paintHeart(library.favorite(f))
+    favoriteWatchers.getOrPut(f.key) { mutableListOf() }.add { yes -> paintHeart(yes) }
     pic.layer(heart, WRAP, WRAP, Gravity.TOP or Gravity.RIGHT, dp(5), top = dp(5))
     inner.add(pic, MATCH, dp(((w - 8) * 1.46).toInt()))
     inner.space(5)
@@ -480,8 +509,6 @@ fun MainActivity.grid(list: List<Film>) {
                 draw()
             }
         )
-    else if (screen.more && screen.busy.isEmpty() && screen.errors.isEmpty())
-        actions(btn("صفحهٔ بعد", Icon.Plus) { load(more = true) })
     if (screen.busy.isNotEmpty()) loading()
     else if (list.isEmpty() && screen.errors.isEmpty())
         note("موردی پیدا نشد", "عبارت جست‌وجو یا فیلترها را تغییر دهید.")

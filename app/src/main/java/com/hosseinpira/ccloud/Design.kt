@@ -12,6 +12,10 @@ import android.view.*
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import androidx.core.graphics.PathParser
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import kotlin.math.roundToInt
 
 const val MATCH = -1
@@ -370,6 +374,8 @@ abstract class Stage : Activity() {
             isFocusable = false
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
+            clipChildren = true
+            clipToPadding = true
             addView(inner, FrameLayout.LayoutParams(MATCH, WRAP))
         }
 
@@ -468,6 +474,73 @@ abstract class Stage : Activity() {
         d.window?.setLayout(w, root.measuredHeight)
         if (tv || !window.decorView.isInTouchMode)
             body.getFocusables(View.FOCUS_FORWARD).firstOrNull()?.requestFocus()
+    }
+
+    fun imageViewer(url: String, title: String) {
+        if (url.isBlank()) return
+        modal?.dismiss()
+        val d = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val root =
+            frame().apply {
+                background = ColorDrawable(Color.BLACK)
+                rtl()
+            }
+        val picture =
+            art(url, true).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setOnClickListener { d.dismiss() }
+            }
+        root.addView(picture, FrameLayout.LayoutParams(MATCH, MATCH))
+        val bar = row().apply { pad(12, 8) }
+        val caption =
+            label(title, 16, WHITE, true, 2).apply {
+                background = shape(0x99000000.toInt(), 12)
+                pad(12, 6)
+            }
+        val close =
+            btn("بستن", Icon.Close, Skin.Glass, true) { d.dismiss() }.apply {
+                contentDescription = "بستن تصویر"
+                tag = "imageViewerClose"
+            }
+        bar.add(caption, 0, WRAP, 1f)
+        bar.space(10)
+        bar.add(close, WRAP)
+        root.layer(bar, MATCH, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL, side = dp(12), top = dp(10))
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val safe =
+                insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                )
+            v.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            insets
+        }
+        d.setContentView(root)
+        d.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.BLACK))
+            setDimAmount(1f)
+            decorView.rtl()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val lp = attributes
+                lp.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                attributes = lp
+            }
+        }
+        modal = d
+        d.setOnDismissListener { if (modal === d) modal = null }
+        d.setOnShowListener {
+            val w = d.window ?: return@setOnShowListener
+            w.setLayout(MATCH, MATCH)
+            WindowCompat.setDecorFitsSystemWindows(w, false)
+            WindowInsetsControllerCompat(w, w.decorView).apply {
+                systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+            if (tv || !w.decorView.isInTouchMode) close.requestFocus()
+        }
+        d.show()
     }
 
     fun LinearLayout.option(

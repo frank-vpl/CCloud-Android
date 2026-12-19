@@ -400,6 +400,63 @@ fun MainActivity.download(title: String, src: Source) {
         say("این منبع فقط برای پخش آنلاین است")
         return
     }
+    sheet("روش دانلود") { d ->
+        option(d, "دانلود در برنامه", Icon.Download) { downloadInApp(title, src) }
+        option(d, "دانلود با IDM", Icon.External) {
+            externalDownload(title, src, "برنامهٔ IDM در دسترس نیست") { openIdm(src.url) }
+        }
+        option(d, "دانلود با Gopeed", Icon.External) {
+            externalDownload(title, src, "برنامهٔ Gopeed در دسترس نیست") { openGopeed(src.url) }
+        }
+        option(d, "دانلود با AB Download Manager", Icon.External) {
+            externalDownload(title, src, "برنامهٔ AB Download Manager در دسترس نیست") {
+                openAbDownloadManager(src.url)
+            }
+        }
+    }
+}
+
+private fun MainActivity.externalDownload(
+    title: String,
+    src: Source,
+    missing: String,
+    open: () -> Boolean,
+) {
+    if (open()) return
+    sheet(missing) { f ->
+        option(f, "کپی لینک", Icon.Copy) { copy(src.url) }
+        option(f, "دانلود در برنامه", Icon.Download) { downloadInApp(title, src) }
+    }
+}
+
+private fun MainActivity.openIdm(url: String): Boolean {
+    if (!web(url)) return false
+    val packages =
+        listOf("idm.app", "com.dv.adm", "com.dv.adm.pay", "com.dv.get", "com.dv.adm.old")
+    for (pkg in packages)
+        if (launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(pkg))) return true
+    return launch(Intent(Intent.ACTION_VIEW, Uri.parse("adm://$url")))
+}
+
+private fun MainActivity.openGopeed(url: String): Boolean {
+    if (!web(url)) return false
+    return launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage("com.gopeed.gopeed"))
+}
+
+private fun MainActivity.openAbDownloadManager(url: String): Boolean {
+    if (!web(url)) return false
+    for (pkg in listOf("com.abdownloadmanager", "com.abdownloadmanager.debug")) {
+        val intent =
+            Intent(Intent.ACTION_SEND)
+                .setPackage(pkg)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, url)
+        if (launch(intent)) return true
+    }
+    return false
+}
+
+private fun MainActivity.downloadInApp(title: String, src: Source) {
     val ext =
         Uri.parse(src.url)
             .lastPathSegment
@@ -641,6 +698,24 @@ fun MainActivity.settings() {
                     }
                 }
             )
+        }
+    }
+    section("ارتباط با توسعه‌دهنده")
+    setting("تلگرام", "@h3dev", Icon.External) { browse("https://t.me/h3dev") }
+    setting("ایمیل", "h3dev.pira@gmail.com", Icon.Copy) {
+        sheet("ارتباط با توسعه‌دهنده") { d ->
+            option(d, "ارسال ایمیل", Icon.External) {
+                if (
+                    !launch(
+                        Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:h3dev.pira@gmail.com"))
+                    )
+                ) {
+                    copy("h3dev.pira@gmail.com")
+                    say("برنامهٔ ایمیل پیدا نشد؛ نشانی کپی شد")
+                }
+            }
+            option(d, "کپی نشانی ایمیل", Icon.Copy) { copy("h3dev.pira@gmail.com") }
+            option(d, "باز کردن تلگرام", Icon.Link) { browse("https://t.me/h3dev") }
         }
     }
     section("راهنما و درباره")

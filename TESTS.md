@@ -1,64 +1,64 @@
-# گزارش ارزیابی نسخهٔ ۲٫۲٫۶
+# Version 2.2.7 Test Assessment Report
 
-۲۰۰ اجرای آزمون موفق بود. ۱۹ آزمون مستقل برای قواعد عنوان، پردازش پاسخ، آدرس‌ها، صف قسمت‌ها، کش، ادامهٔ تماشا، رفتار شبکه، مقایسهٔ عددی نسخه‌ها و کنترل پیوند دانلود انجام شد. ۱۲ سناریوی مشترک در هر یک از ۱۵ سطح اندروید با روبوالکتریک اجرا شدند.
+A total of 200 test runs passed. Nineteen independent tests covered title rules, response parsing, URLs, the episode queue, caching, resume playback, network behavior, numeric version comparison, and download link handling. Twelve shared scenarios were executed with Robolectric on each of 15 Android API levels.
 
-| سطح اندروید | تعداد اجرای سناریو | نتیجه |
+| Android API level | Scenario runs | Result |
 | --- | --- | --- |
-| ۲۳ | ۱۲ | موفق |
-| ۲۴، ۲۵، ۲۶، ۲۷ | ۴۸ | موفق |
-| ۲۸، ۲۹، ۳۰، ۳۱ | ۴۸ | موفق |
-| ۳۲، ۳۳ | ۲۴ | موفق |
-| ۳۴ | ۱۲ | موفق |
-| ۳۵ | ۱۲ | موفق |
-| ۳۶ | ۱۲ | موفق |
-| ۳۷ | ۱۲ | موفق |
+| 23 | 12 | Passed |
+| 24, 25, 26, 27 | 48 | Passed |
+| 28, 29, 30, 31 | 48 | Passed |
+| 32, 33 | 24 | Passed |
+| 34 | 12 | Passed |
+| 35 | 12 | Passed |
+| 36 | 12 | Passed |
+| 37 | 12 | Passed |
 
-## پوشش سناریوها
+## Scenario Coverage
 
-۱. حرکت با کنترل در ردیف‌ها، انتخاب پوستر، باز کردن جزئیات، بازیابی محل انتخاب هنگام بازگشت و جست‌وجو در تلویزیون بدون لمس
+1. Navigating rows with a remote, selecting a poster, opening details, restoring the previous focus position on return, and searching on TV without touch input.
 
-۲. راست‌به‌چپ بودن صفحات و پنجره‌ها با زبان انگلیسی دستگاه، نمایش قسمت‌ها و ارسال نشانی برای برنامهٔ VLC
+2. Right-to-left layout of screens and sheets when the device language is English, displaying episodes, and sending the stream URL to the VLC app.
 
-۳. عملکرد کلیدها، افزودن علاقه‌مندی بدون تکرار، بازیابی فهرست و زمان شروع مجدد پخش
+3. Key behavior, adding a favorite without duplicate entries, restoring the list, and restoring the playback start position.
 
-۴. اجرای صفحهٔ پخش با فایل نمونه، مکث، پخش، قسمت قبل و بعد، منوی زیرنویس و بازگشت
+4. Launches the player screen with the sample file: pause, play, previous and next episode, subtitle menu, and back navigation.
 
-۵. صف دانلود، جلوگیری از تکرار، توقف و ادامه، بازیابی فایل ناقص و تفاوت حذف سابقه با حذف فایل
+5. Download queue behavior, duplicate prevention, pause and resume, partial file recovery, and the difference between deleting history and deleting the file.
 
-۶. لمس دو لبه و کشیدن کارت خانه در هر دو جهت، گذر از آخرین پیشنهاد به اولین، لغو حرکت، نادیده گرفتن حرکت عمودی و جلوگیری از ثبت لمس روی دکمه هنگام کشیدن
+6. Tapping both edges of the home card and swiping it in both directions, wrapping from the last suggestion to the first, cancelling gestures, ignoring vertical movement, and preventing a button tap from registering during a swipe.
 
-۷. حفظ انتخاب کنترل تلویزیون روی دکمهٔ قبلی یا بعدی و باز شدن جزئیات پیشنهاد درست
+7. Preserving TV remote focus on the previous/next button and opening details for the correct suggestion.
 
-۸. لمس نوار زمان در دو نقطهٔ چپ و راست با زبان فارسی، درخواست حالت افقی و بازگشت به جهت خودکار با حفظ رابط راست‌به‌چپ
+8. Tapping the timeline at two points on the left and right in Persian, requesting landscape mode, and returning to automatic orientation while keeping the RTL layout.
 
-۹. نمایش وضعیت نبود انتشار عمومی، تلاش دوباره، دریافت پاسخ آزمایشی حاوی نسخهٔ تازه و ارسال پیوند درست به مرورگر
+9. Showing the no-public-release state, retrying, receiving a mocked response containing a newer version, and sending the correct link to the browser.
 
-۱۰. پنج بار خروج و بازگشت پیاپی با رویداد لمسی در حالت افقی، تغییر آیکون و عنوان دکمه، حذف فاصله‌های شبیه‌سازی‌شدهٔ نوارهای سیستم و بازگشت اندازهٔ پخش‌کننده به اندازهٔ پنجره
+10. Five consecutive cycles of exiting and re-entering fullscreen with touch events in landscape, changing the button icon and title, clearing simulated system bar insets, and restoring the player size to the window size.
 
-۱۱. شروع در حالت عادی، ورود به تمام‌صفحه، تغییر جهت، خروج و برگشت تمرکز پنجره، بازسازی دکمه‌ها و دوبار لمس مرکز ویدیو
+11. Starting in normal mode, entering fullscreen, changing orientation, exiting and restoring window focus, rebuilding the controls, and double-tapping the center of the video.
 
-۱۲. سه رفت‌وبرگشت با دکمهٔ وسط کنترل تلویزیون و جابه‌جایی با کلیدهای F و F11
+12. Three round trips using the TV remote center key and toggling with the `F` and `F11` keys.
 
-## بررسی رویداد دیرهنگام نوارهای سیستم
+## Late System Bar Event Check
 
-یک آزمون اضافی در سطح ۳۷، اندازه‌های ۲۷ پیکسل در بالا و ۴۴ پیکسل در سمت راست را برای نوارهای وضعیت و ناوبری شبیه‌سازی کرد. رویداد نوارهای حالت عادی را پس از بازگشت به تمام‌صفحه نیز ارسال کردیم. در هر ۱۰ چرخه، پخش‌کننده در حالت عادی برای هر دو نوار جا باز کرد و بعد از بازگشت به تمام‌صفحه فاصله‌ها صفر ماندند.
+An additional test at API 37 simulated status and navigation bar inset sizes of 27 pixels at the top and 44 pixels on the right. Normal-mode bar events were also dispatched after returning to fullscreen. Across all 10 cycles, the player reserved space for both bars in normal mode and the insets remained zero after returning to fullscreen.
 
-## محدودهٔ ارزیابی
+## Assessment Scope
 
-مسیر موفق بررسی نسخه با پاسخ‌های آزمایشی ارزیابی شد. توکن یا مجوز ورود برای سرویس به‌روزرسانی داخل برنامه وجود ندارد.
+The update check success path was evaluated with mocked responses. No token or login credential for the update service exists inside the app.
 
-این اجرای آزمون‌ها از چارچوب شبیه‌سازی‌شده استفاده می‌کند. سرعت ویدیو، رمزگشایی سخت‌افزاری، اجرای خود VLC و سازگاری تک‌تک مدل‌های تلویزیون به آزمون عملی نیاز دارند. آزمون ویژهٔ دستگاه در شاخهٔ androidTest کامپایل شد. این آزمون، روی گوشی متصل، دیده شدن نوارهای سیستم را در شش تغییر وضعیت کنترل می‌کند. در این محیط دستگاه اندرویدی متصل نبود و این آزمون در آمار بالا شمرده نشده است.
+These test runs use a simulated framework. Video speed, hardware decoding, actual VLC execution, and compatibility with individual TV models require hands-on testing. The device-specific test in the `androidTest` source set was compiled. That test controls the visibility of system bars across six state changes on a connected phone. No Android device was connected in this environment, so that test is not counted in the totals above.
 
-## مشخصات بسته
+## Package Specifications
 
-نسخهٔ تحویلی با کامپایلر کاتلین و ابزارهای AAPT2، D8، zipalign و apksigner ساخته و بررسی شد. فرمان‌های پوستهٔ گردش‌کار با bash بررسی شدند. پس از نصب ابزارهای اندروید، دستورهای شناسایی بسته، هم‌ترازی، امضا و تأیید همان گردش‌کار به‌صورت محلی اجرا شدند. فایل موقت کلید پس از امضا حذف شد. اثر انگشت گواهی با نسخهٔ ۲٫۲٫۵ یکسان است. هیچ تغییری در مخزن راه دور یا مقادیر خصوصی آن انجام نشده است. گردش‌کار روی سرور گیت‌هاب و ابزار پاورشل روی ویندوز اجرا نشده‌اند.
+The delivered build was created and verified with the Kotlin compiler and the AAPT2, D8, zipalign, and apksigner tools. The workflow shell commands were checked with bash. After installing the Android tools, the package inspection, alignment, signing, and verification commands from the same workflow were run locally. The temporary key file was deleted after signing. The certificate fingerprint is the same as version 2.2.5. No changes were made to the remote repository or its private values. The workflow has not been executed on GitHub's servers, and the PowerShell tool has not been executed on Windows.
 
-تعریف پروژهٔ گریدل برای ساخت مجدد در بستهٔ منبع آمده است. اجرای گریدل در این محیط ارزیابی نشده است. صحت امضاهای نسخهٔ ۱، ۲ و ۳ تأیید شد.
+The Gradle project definition is included in the source package for rebuilding. Running Gradle was not evaluated in this environment. The validity of version 1, 2, and 3 signatures was confirmed.
 
-اثر انگشت SHA-256 فایل نصب
+APK SHA-256 fingerprint:
 
 `cb1534917541dde34ae490058de5f3664f88acf71de29edbddb2a259b1f961a9`
 
-اثر انگشت SHA-256 گواهی امضا
+Signing certificate SHA-256 fingerprint:
 
 `7f02aa995289dea011c57ab2c3a56866e3fdca359946d121d8e38d8971da966b`

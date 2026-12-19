@@ -1,48 +1,47 @@
-# ساخت و انتشار سی‌کلاد در گیت‌هاب
+# Building and Publishing CCloud on GitHub
 
-فایل‌های داخل پوشهٔ پروژه را به ریشهٔ مخزن [frank-vpl/CCloud-Android](https://github.com/frank-vpl/CCloud-Android) منتقل کنید. پوشهٔ مخفی `.github` نیز باید منتقل شود. در ریشهٔ مخزن، `gradlew` و `settings.gradle.kts` کنار پوشه‌های `app`، `gradle` و `.github` قرار می‌گیرند. کلید خصوصی، رمز و متن تبدیل‌شدهٔ کلید را بیرون از این پوشه نگه دارید.
+Move the project files into the root of the [frank-vpl/CCloud-Android](https://github.com/frank-vpl/CCloud-Android) repository. The hidden `.github` folder must be moved as well. At the repository root, `gradlew` and `settings.gradle.kts` sit alongside the `app`, `gradle`, and `.github` folders. Keep the private key, password, and encoded key text outside this folder.
 
-## چهار مقدار خصوصی
+## Four Private Values
 
-چهار مقدار زیر را در بخش `Settings → Secrets and variables → Actions → Secrets` با گزینهٔ `New repository secret` ثبت کنید. برای امضای نسخه‌های بعدی، همان کلید نسخهٔ نصب‌شده را به کار ببرید.
+Register the following four values under `Settings → Secrets and variables → Actions → Secrets` using `New repository secret`. To sign future releases, use the same key that signed the installed version.
 
-| نام | مقدار |
+| Name | Value |
 | --- | --- |
-| `KEYSTORE_BASE64` | تمام بایت‌های فایل `CCloud.p12` به صورت بیس۶۴ در یک خط |
-| `KEYSTORE_PASSWORD` | رمز فایل کلید بدون خط جدید |
+| `KEYSTORE_BASE64` | All bytes of the `CCloud.p12` file, Base64-encoded on a single line |
+| `KEYSTORE_PASSWORD` | Keystore password with no trailing newline |
 | `KEY_ALIAS` | `CCloud` |
-| `KEY_PASSWORD` | رمز کلید خصوصی که برای این فایل با رمز فایل کلید یکسان است |
+| `KEY_PASSWORD` | Private key password, which is the same as the keystore password for this file |
 
-## ثبت با پاورشل در ویندوز
+## Registering with PowerShell on Windows
 
-برای ثبت خودکار چهار مقدار، پاورشل ۷ و ابزار خط فرمان گیت‌هاب را روی رایانهٔ خود داشته باشید. با حساب دارای اجازهٔ مدیریت مخزن وارد شوید. دو مسیر نمونه را به محل واقعی دو فایل خصوصی تغییر دهید. این دستور، چهار مقدار هم‌نام را در مخزن مقصد ایجاد یا جایگزین می‌کند. ابزار اثر انگشت گواهی را بررسی می‌کند و رمز را در فرمان یا خروجی چاپ نمی‌کند.
+To register the four values automatically, you need PowerShell 7 and the GitHub CLI on your computer. Sign in with an account that has repository admin permission. Replace the two sample paths with the actual locations of your two private files. This command creates or replaces the four same-named values in the target repository. The tool verifies the certificate fingerprint and does not print the password in the command or its output.
 
 ```powershell
 gh auth login
 .\tools\Configure-Signing.ps1 -KeyStorePath "D:\Private\CCloud.p12" -PasswordFile "D:\Private\CCloud-password.txt"
 ```
 
-در صورت ثبت دستی، با دستور زیر مقدار بیس۶۴ را مستقیماً در کلیپ‌بورد ویندوز کپی کنید. بعد از درج در بخش خصوصی گیت‌هاب، کلیپ‌بورد و سابقهٔ آن را پاک کنید. متن بیس۶۴ همان کلید خصوصی قابل بازیابی است.
+For manual registration, copy the Base64 value directly to the Windows clipboard with the command below. After pasting it into the GitHub secrets section, clear the clipboard and its history. The Base64 text is the recoverable private key itself.
 
 ```powershell
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("D:\Private\CCloud.p12")) | Set-Clipboard
 ```
 
-## ساخت فایل نصب
+## Building the Installer
 
-۱. پس از قرار دادن کد در شاخهٔ پیش‌فرض، در بخش `Actions` گردش‌کار «ساخت و امضای سی‌کلاد» را انتخاب کنید و `Run workflow` را بزنید. این گردش‌کار از روی شاخهٔ پیش‌فرض اجرا می‌شود.
+1. After placing the code on the default branch, open the `Actions` section, select the "Build and Sign CCloud for Android" workflow, and press `Run workflow`. This workflow runs from the default branch.
 
-۲. برای دریافت فایل نصب بدون انتشار عمومی، تیک انتشار را خالی بگذارید. پس از اجرای موفق، از قسمت `Artifacts` فایل دارای نام `CCloud-2.2.6-universal` را بگیرید و از حالت فشرده خارج کنید. نسخهٔ امضاشده و فایل بررسی صحت با پسوند `.sha256` در آن قرار دارند. خروجی موقت `unsigned-apk` برای مرحلهٔ امضا است.
+2. To obtain the installer without a public release, leave the publish checkbox cleared. After a successful run, download the artifact named `CCloud-2.2.7-universal` from the `Artifacts` section and extract it. The signed build and its `.sha256` checksum file are inside. The temporary `unsigned-apk` output is intended for the signing stage.
 
-۳. برای انتشار عمومی، گزینهٔ `publish` را آگاهانه فعال کنید. این مرحله فقط برای مخزن `frank-vpl/CCloud-Android` فعال می‌شود. برچسب نسخه از خود APK خوانده می‌شود. برای این نسخه، انتشار پایدار `v2.2.6` همراه فایل نصب و چکیدهٔ آن ایجاد می‌شود. برای هر به‌روزرسانی بعدی ابتدا `versionCode` و `versionName` را در `app/build.gradle.kts` افزایش دهید. از برچسب و شمارهٔ قبلی برای انتشار جدید استفاده نکنید.
+3. To publish publicly, deliberately enable the `publish` option. This stage is enabled only for the `frank-vpl/CCloud-Android` repository. The release tag is read from the APK itself. For this version, the stable release `v2.2.7` is created along with the installer and its digest. For each later update, first increase `versionCode` and `versionName` in `app/build.gradle.kts`. Do not reuse a previous tag or version number for a new release.
 
-## بررسی نسخه داخل برنامه
+## In-App Update Check
 
-در صفحهٔ تنظیمات «بررسی به‌روزرسانی» را انتخاب کنید. برنامه آخرین انتشار عمومی پایدار [مخزن اندروید](https://github.com/frank-vpl/CCloud-Android/releases) را از [رابط گیت‌هاب](https://api.github.com/repos/frank-vpl/CCloud-Android/releases/latest) می‌گیرد و شماره‌ها را عددی مقایسه می‌کند. اگر انتشار جدید فایل یونیورسال داشته باشد، دکمهٔ دریافت مستقیم ظاهر می‌شود. صفحهٔ تغییرات نیز در دسترس است. نام فایل پیشنهادی برای انتشار دستی `CCloud-2.2.6-universal.apk` است. در صورت خصوصی بودن مخزن، نبود انتشار عمومی یا قطعی سرویس، برنامه وضعیت خطا یا در دسترس نبودن را جداگانه نشان می‌دهد. کلید امضا یا توکن گیت‌هاب داخل برنامه قرار نمی‌گیرد.
+Select "Check for updates" in the Settings screen. The app fetches the latest stable public release of the [Android repository](https://github.com/frank-vpl/CCloud-Android/releases) from the [GitHub API](https://api.github.com/repos/frank-vpl/CCloud-Android/releases/latest) and compares version numbers numerically. If the new release contains a universal APK, a direct download button appears. The changelog screen is available as well. The suggested file name for a manual release is `CCloud-2.2.7-universal.apk`. If the repository is private, no public release exists, or the service is unavailable, the app shows the corresponding error or unavailable state separately. No signing key or GitHub token is stored inside the app.
 
-## حدود دسترسی و نگهداری
+## Access Boundaries and Maintenance
 
-مرحلهٔ ساخت آزمون‌ها و گریدل را بدون دریافت کلید خصوصی اجرا می‌کند. مرحلهٔ امضا روی ماشین جداگانه اجرا می‌شود و فقط فایل بدون امضا را می‌گیرد. چهار مقدار خصوصی تنها در گام امضا در دسترس هستند. فایل کلید موقت حتی در صورت شکست فرمان امضا پاک می‌شود. پیش از تحویل بسته، امضاهای نسخهٔ ۱، ۲ و ۳ و اثر انگشت گواهی بررسی می‌شوند. فقط مرحلهٔ اختیاری انتشار دسترسی نوشتن در مخزن دارد. تغییرهای مسیر `.github/workflows` را قبل از اجرای نسخهٔ انتشار بازبینی کنید.
+The build stage runs tests and Gradle without access to the private key. The signing stage runs on a separate machine and receives only the unsigned APK. The four private values are available only in the signing step. The temporary key file is deleted even if the signing command fails. Before the package is delivered, version 1, 2, and 3 signatures and the certificate fingerprint are verified. Only the optional publish stage has write access to the repository. Review changes to `.github/workflows` before running a release build.
 
-[راهنمای مقادیر خصوصی گیت‌هاب](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) · [گردش‌کار پروژه](.github/workflows/android-release.yml)
-
+[GitHub Actions secrets guide](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) · [Project workflow](.github/workflows/android-release.yml)

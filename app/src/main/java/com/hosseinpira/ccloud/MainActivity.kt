@@ -44,7 +44,10 @@ class Screen(val tab: Tab, val film: Film? = null) {
     var y = 0
     var focus = ""
     var x = mutableListOf<Int>()
+    val retries = mutableMapOf<Kind, Int>()
 }
+
+private const val LOAD_RETRIES = 4
 
 class MainActivity : Stage() {
     val stack = mutableListOf(Screen(Tab.HOME))
@@ -58,6 +61,7 @@ class MainActivity : Stage() {
     lateinit var body: LinearLayout
     lateinit var viewport: ScrollView
     val bands = mutableListOf<List<View>>()
+    val favoriteWatchers = mutableMapOf<String, MutableList<(Boolean) -> Unit>>()
     private val menu = linkedMapOf<Tab, View>()
     private val rails = mutableListOf<HorizontalScrollView>()
     private var lastCard: View? = null
@@ -209,6 +213,7 @@ class MainActivity : Stage() {
             s.more = false
             s.errors.clear()
             s.busy.clear()
+            s.retries.clear()
             if (!force) {
                 s.y = 0
                 s.focus = ""
@@ -218,7 +223,8 @@ class MainActivity : Stage() {
         }
         val revision = s.revision
         val first = s.movies.isEmpty() && s.series.isEmpty()
-        fun ask(kind: Kind, id: Long = 0L) {
+        fun ask(kind: Kind, id: Long = 0L, again: Boolean = false) {
+            if (!again) s.retries.remove(kind)
             val q = Request(kind, id, s.order, if (more) s.page + 1 else 0, s.term)
             s.busy.add(kind)
             s.errors.remove(kind)
@@ -227,8 +233,30 @@ class MainActivity : Stage() {
                 if (s.revision != revision || isDestroyed || api !== cloud.catalog) return@request
                 s.busy.remove(kind)
                 val p = result.getOrNull()
-                if (p == null) s.errors.add(kind)
-                else
+                if (p == null) {
+                    val attempt = s.retries.getOrDefault(kind, 0)
+                    if (attempt < LOAD_RETRIES) {
+                        s.retries[kind] = attempt + 1
+                        s.busy.add(kind)
+                        cloud.main.postDelayed(
+                            {
+                                if (
+                                    s.revision != revision ||
+                                        isDestroyed ||
+                                        isFinishing ||
+                                        api !== cloud.catalog
+                                )
+                                    return@postDelayed
+                                ask(kind, id, true)
+                            },
+                            1000L shl attempt,
+                        )
+                        return@request
+                    }
+                    s.retries.remove(kind)
+                    s.errors.add(kind)
+                } else {
+                    s.retries.remove(kind)
                     when (kind) {
                         Kind.SEASONS -> {
                             s.seasons = p.seasons
@@ -242,10 +270,14 @@ class MainActivity : Stage() {
                                 val before = if (more) s.movies else emptyList()
                                 s.movies = (before + p.films).distinctBy { it.key }
                                 s.page = q.page
-                                s.more = kind != Kind.SEARCH && s.movies.size > before.size
-                                if (more) s.limit = maxOf(s.limit, s.movies.size)
+                                s.more =
+                                    kind != Kind.SEARCH &&
+                                        s.tab != Tab.HOME &&
+                                        s.movies.size > before.size
+                                s.limit = maxOf(s.limit, s.movies.size)
                             }
                     }
+                }
                 if (s === screen)
                     draw(
                         preferHero =
@@ -296,6 +328,7 @@ class MainActivity : Stage() {
         if (keep) rememberView()
         cloud.main.removeCallbacks(updateTransfers)
         bands.clear()
+        favoriteWatchers.clear()
         menu.clear()
         rails.clear()
         progress.clear()
@@ -309,7 +342,15 @@ class MainActivity : Stage() {
         val nav = navbar()
         body = col()
         viewport = scroll(body)
-        val content = col()
+        viewport.viewTreeObserver.addOnScrollChangedListener {
+            viewport.post { maybeLoadMore() }
+        }
+        val content =
+            col().apply {
+                // rows allow overflow for focus scaling, but the scroll viewport must stay clipped
+                clipChildren = true
+                clipToPadding = true
+            }
         if (!wide || tab != Tab.HOME) content.add(header())
         content.add(viewport, MATCH, 0, 1f)
         when (tab) {
@@ -382,7 +423,17 @@ class MainActivity : Stage() {
                 if (window.decorView.findFocus() == target) reveal(target)
             }
             if (wide) updateLabel(window.decorView.findFocus())
+            maybeLoadMore()
         }
+    }
+
+    private fun maybeLoadMore() {
+        val s = screen
+        if (!s.more || s.busy.isNotEmpty() || s.errors.isNotEmpty()) return
+        if (tab !in listOf(Tab.MOVIES, Tab.SERIES, Tab.COUNTRIES)) return
+        if (!::viewport.isInitialized || !::body.isInitialized) return
+        if (body.height <= 0) return
+        if (body.height - (viewport.scrollY + viewport.height) <= dp(200)) load(more = true)
     }
 
     private fun navbar(): View {
@@ -407,23 +458,42 @@ class MainActivity : Stage() {
         for (dest in destinations) {
             val active = tab == dest
             val color = if (active) accent else muted
+            val iconSize = if (wide) 22 else 21
             val v =
                 label(if (wide) "" else dest.title, 11, color, true).apply {
                     gravity = Gravity.CENTER
                     contentDescription = dest.title
                     tag = "nav:$dest"
                     if (wide) textSize = 0f
-                    mark(this, dest.icon, color, if (wide) 22 else 21, true)
-                    focus(this, if (wide && active) 0x25ff1234 else 0, 14, 1.015f) { go(dest) }
+                    mark(this, dest.icon, color, iconSize, true)
+                    focus(this, 0, if (wide) 16 else 14, if (wide) 1.04f else 1.015f) { go(dest) }
+                    if (wide) {
+                        background =
+                            StateListDrawable().apply {
+                                addState(
+                                    intArrayOf(android.R.attr.state_pressed),
+                                    shape(0xff9f1024.toInt(), 16),
+                                )
+                                addState(
+                                    intArrayOf(android.R.attr.state_focused),
+                                    shape(if (active) 0x40ff1234 else 0x33ff1234, 16),
+                                )
+                                addState(intArrayOf(), shape(if (active) 0x1fff1234 else 0, 16))
+                            }
+                    }
                     val animation = onFocusChangeListener
                     setOnFocusChangeListener { view, on ->
                         animation?.onFocusChange(view, on)
-                        if (wide) post { updateLabel(window.decorView.findFocus()) }
+                        if (wide) {
+                            mark(this, dest.icon, if (on) ink else color, iconSize, true)
+                            post { updateLabel(window.decorView.findFocus()) }
+                        }
                     }
                 }
             menu[dest] = v
             if (wide) {
-                bar.add(v, dp(49), dp(((sh - 90) / 10).coerceIn(40, 56)))
+                val item = dp(((sh - 90) / 10).coerceIn(40, 56))
+                bar.add(v, item, item)
                 bar.space(2)
             } else bar.add(v, 0, dp(56), 1f)
         }
@@ -449,7 +519,11 @@ class MainActivity : Stage() {
     }
 
     private fun header(): View {
-        val h = row().apply { pad(if (wide) 22 else 9, 5) }
+        val h =
+            row().apply {
+                pad(if (wide) 22 else 9, 5)
+                setBackgroundColor(bg)
+            }
         val taps = mutableListOf<View>()
         fun put(v: View) {
             taps.add(v)
@@ -484,8 +558,38 @@ class MainActivity : Stage() {
 
     fun reveal(v: View) {
         val p = dp(6)
+        if (::viewport.isInitialized) {
+            var node = v.parent
+            var hero: View? = null
+            while (node != null) {
+                if (node is View && node.tag == "hero") {
+                    hero = node
+                    break
+                }
+                node = node.parent
+            }
+            if (
+                hero != null &&
+                    hero.height > 0 &&
+                    viewport.height > 0 &&
+                    hero.height <= viewport.height &&
+                    ::body.isInitialized
+            ) {
+                val heroAt = IntArray(2)
+                val viewAt = IntArray(2)
+                hero.getLocationInWindow(heroAt)
+                viewport.getLocationInWindow(viewAt)
+                val maxY = (body.height - viewport.height).coerceAtLeast(0)
+                val y = (viewport.scrollY + heroAt[1] - viewAt[1]).coerceIn(0, maxY)
+                if (viewport.scrollY != y) viewport.scrollTo(0, y)
+                if (v in menu.values) updateLabel(v)
+                viewport.post { maybeLoadMore() }
+                return
+            }
+        }
         v.requestRectangleOnScreen(Rect(-p, -p, v.width + p, v.height + p), true)
         if (v in menu.values) updateLabel(v)
+        if (::viewport.isInitialized) viewport.post { maybeLoadMore() }
     }
 
     private fun move(code: Int): Boolean {
