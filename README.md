@@ -112,7 +112,6 @@ All counters below are **live badges powered by shields.io and GitHub Releases**
 | **All-time downloads (all releases combined)** | [![All-time downloads](https://img.shields.io/github/downloads/frank-vpl/CCloud-Android/total?style=for-the-badge&logo=github&label=All-Time%20Downloads&color=1F883D)](https://github.com/frank-vpl/CCloud-Android/releases) |
 | **Downloads of the latest release** | [![Latest release downloads](https://img.shields.io/github/downloads/frank-vpl/CCloud-Android/latest/total?style=for-the-badge&logo=github&label=Latest%20Release%20Downloads&color=FF6B00)](https://github.com/frank-vpl/CCloud-Android/releases/latest) |
 | **Current version** | [![Latest version](https://img.shields.io/github/v/release/frank-vpl/CCloud-Android?style=for-the-badge&logo=github&label=Version&color=E5112A)](https://github.com/frank-vpl/CCloud-Android/releases/latest) |
-| **Total releases published** | [![Releases](https://img.shields.io/github/releases/frank-vpl/CCloud-Android?style=for-the-badge&logo=github&label=Releases&color=0A66C2)](https://github.com/frank-vpl/CCloud-Android/releases) |
 | **Latest release date** | ![Release date](https://img.shields.io/github/release-date/frank-vpl/CCloud-Android?style=for-the-badge&logo=github&label=Released&color=8250DF) |
 | **Repository activity** | ![Last commit](https://img.shields.io/github/last-commit/frank-vpl/CCloud-Android?style=for-the-badge&logo=github&label=Last%20Commit&color=00A86B) |
 
