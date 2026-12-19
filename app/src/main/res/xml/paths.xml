@@ -1,0 +1,4 @@
+<paths>
+    <external-files-path name="films" path="Movies/CCloud/"/>
+    <files-path name="internal" path="Movies/CCloud/"/>
+</paths>

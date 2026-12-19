@@ -1,0 +1,9 @@
+<resources>
+    <style name="Cloud" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#09090B</item>
+        <item name="android:statusBarColor">#09090B</item>
+        <item name="android:navigationBarColor">#09090B</item>
+        <item name="android:colorAccent">#FF243D</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>
