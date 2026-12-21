@@ -12,7 +12,7 @@
     <uses-feature android:name="android.hardware.gamepad" android:required="false"/>
     <queries><package android:name="org.videolan.vlc"/></queries>
     <application android:name=".CCloud" android:allowBackup="false"
-        android:banner="@drawable/banner" android:icon="@drawable/ic_cloud"
+        android:banner="@drawable/banner" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
         android:label="CCloud" android:theme="@style/Cloud" android:hardwareAccelerated="true"
         android:supportsRtl="true" android:usesCleartextTraffic="true">
         <activity android:name=".MainActivity" android:exported="true"
