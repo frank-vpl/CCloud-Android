@@ -84,7 +84,7 @@
   - [Verification certificate](#verification-certificate)
 - [Changelog](#changelog)
   - [Unreleased (current `master`)](#unreleased-current-master)
-  - [Version 2.2.9](#version-228)
+  - [Version 2.2.9](#version-229)
   - [Version 2.2.5](#version-225)
 - [Credits and License](#credits-and-license)
 - [Developer and Support](#developer-and-support)
