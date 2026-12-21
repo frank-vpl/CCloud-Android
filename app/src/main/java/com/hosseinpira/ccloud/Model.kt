@@ -17,9 +17,21 @@ fun JSONArray?.objects() =
 
 fun Iterable<JSONObject>.array() = JSONArray().also { a -> forEach { a.put(it) } }
 
+// Some CDN file names contain characters that java.net.URI rejects in a path
+// (for example "[01]episode.mkv"); percent-encode them so the link stays usable.
+fun webUrl(s: String) =
+    s.replace("[", "%5B")
+        .replace("]", "%5D")
+        .replace("{", "%7B")
+        .replace("}", "%7D")
+        .replace("|", "%7C")
+        .replace("^", "%5E")
+        .replace("`", "%60")
+        .replace(" ", "%20")
+
 fun web(s: String) =
     runCatching {
-            val u = URI(s)
+            val u = URI(webUrl(s))
             (u.scheme.equals("https", true) || u.scheme.equals("http", true)) &&
                 !u.host.isNullOrBlank() &&
                 u.rawUserInfo == null &&
@@ -144,7 +156,7 @@ data class Source(
 fun sources(o: JSONObject) =
     o.optJSONArray("sources")
         .objects()
-        .map { Source(it.txt("url"), it.txt("quality"), it.txt("type"), it.optLong("id")) }
+        .map { Source(webUrl(it.txt("url")), it.txt("quality"), it.txt("type"), it.optLong("id")) }
         .filter { web(it.url) }
 
 class Film
