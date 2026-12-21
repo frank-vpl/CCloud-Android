@@ -28,7 +28,7 @@ class ContractTest {
 
     @Test
     fun rejectUnexpectedTagOrReleasePage() {
-        for (value in listOf("", "2.2.8-alpha", "2.2.8/../", "beta", "v2.v8.1", "v3.0.0?x")) {
+        for (value in listOf("", "2.2.9-alpha", "2.2.9/../", "beta", "v2.v8.1", "v3.0.0?x")) {
             assertThrows(IllegalArgumentException::class.java) { release(value) }
         }
         for (suffix in listOf(""","prerelease":true""", ""","draft":true""")) {
@@ -47,8 +47,8 @@ class ContractTest {
 
     @Test
     fun onlyUniversalApkInCurrentRelease() {
-        val tag = "v2.2.8"
-        val name = "CCloud-2.2.8-universal.apk"
+        val tag = "v2.2.9"
+        val name = "CCloud-2.2.9-universal.apk"
         val url = "$RELEASES/download/$tag/$name"
         val data = JSONObject().put("tag_name", tag).put("html_url", "$RELEASES/tag/$tag")
         fun change(value: String, filename: String = name) =
@@ -60,7 +60,7 @@ class ContractTest {
                 )
             )
         assertNull(AndroidRelease.read(data).apk)
-        assertNull(change(url.replace("v2.2.8", "v2.2.5")).apk)
+        assertNull(change(url.replace("v2.2.9", "v2.2.5")).apk)
         assertNull(change(url.replace("github.com", "example.org")).apk)
         assertNull(
             change(url.replace("universal", "arm64"), name.replace("universal", "arm64")).apk
