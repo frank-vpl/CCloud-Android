@@ -689,6 +689,10 @@ class CinemaActivity : Stage(), Player.Listener {
             label("", 12, WHITE, true).apply {
                 textDirection = View.TEXT_DIRECTION_LTR
                 tag = "elapsed"
+                // Reserve the worst-case full "h:mm:ss / h:mm:ss" width (measured with the
+                // real paint, so font scale is honoured) so the label never narrows while
+                // scrubbing and the seekbar keeps one width and touch scale mid-gesture.
+                minWidth = ceil(paint.measureText("88:88:88   /   88:88:88")).toInt()
             }
         scrub =
             SeekBar(this).apply {
@@ -710,7 +714,8 @@ class CinemaActivity : Stage(), Player.Listener {
                         override fun onProgressChanged(v: SeekBar, value: Int, user: Boolean) {
                             val p = engine ?: return
                             if (user && p.duration > 0)
-                                timer.text = clock(value * p.duration / 10000)
+                                timer.text =
+                                    "${clock(value * p.duration / 10000)}   /   ${clock(p.duration)}"
                         }
 
                         override fun onStopTrackingTouch(v: SeekBar) {
