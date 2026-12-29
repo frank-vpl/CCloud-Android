@@ -399,6 +399,40 @@ abstract class RemoteSuite {
             val w = bar.width.toFloat()
             val y = bar.height / 2f
             assertTrue(w > 100)
+            // The time label reserves the worst-case "h:mm:ss / h:mm:ss" width, so
+            // scrubbing must not shrink it or stretch/rescale the seekbar mid-touch.
+            val elapsed = decor.findViewWithTag<android.widget.TextView>("elapsed")
+            assertTrue(
+                elapsed.minWidth >=
+                    kotlin.math.ceil(
+                        elapsed.paint.measureText("88:88:88   /   88:88:88")
+                    ).toInt()
+            )
+            val barLeft = bar.left
+            val barRight = bar.right
+            val timerWidth = elapsed.width
+            assertTrue(timerWidth > 0)
+            fun touch(action: Int, x: Float) {
+                val now = android.os.SystemClock.uptimeMillis()
+                val event = android.view.MotionEvent.obtain(now, now, action, x, y, 0)
+                try {
+                    bar.dispatchTouchEvent(event)
+                } finally {
+                    event.recycle()
+                }
+            }
+            touch(android.view.MotionEvent.ACTION_DOWN, w * .5f)
+            touch(android.view.MotionEvent.ACTION_MOVE, w * .6f)
+            idle()
+            assertEquals(barLeft, bar.left)
+            assertEquals(barRight, bar.right)
+            assertEquals(timerWidth, elapsed.width)
+            assertTrue("total stays visible: ${elapsed.text}", elapsed.text.contains(" / "))
+            touch(android.view.MotionEvent.ACTION_UP, w * .6f)
+            idle()
+            assertEquals(barLeft, bar.left)
+            assertEquals(barRight, bar.right)
+            assertEquals(timerWidth, elapsed.width)
             drag(bar, w * .2f, y, w * .2f, y)
             val earlier = bar.progress
             drag(bar, w * .8f, y, w * .8f, y)

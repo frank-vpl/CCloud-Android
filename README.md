@@ -570,6 +570,8 @@ For a step-by-step English walkthrough of keystore setup and signing, see [GITHU
 
 ### Unreleased (current `master`)
 
+- **Stable seekbar width:** the player's time label now reserves a fixed width and keeps showing the total duration while scrubbing, so the seekbar no longer stretches or rescales mid-touch.
+
 - **Infinite scroll pagination:** the "Next Page" button was removed from Movies, Series, and Countries; scrolling near the bottom automatically loads the next page and appends results without resetting the list.
 - **Automatic retry with backoff:** failed catalog requests retry automatically up to four times with 1s, 2s, 4s, and 8s delays before showing the manual retry state.
 - **In-place favorites:** liking or unliking a film updates the heart or save control in place via watchers, without reloading or redrawing the list or losing scroll position.
