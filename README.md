@@ -83,7 +83,7 @@
   - [Required repository secrets](#required-repository-secrets)
   - [Verification certificate](#verification-certificate)
 - [Changelog](#changelog)
-  - [Unreleased (current `master`)](#unreleased-current-master)
+  - [Version 2.2.10](#version-2210)
   - [Version 2.2.9](#version-229)
   - [Version 2.2.5](#version-225)
 - [Credits and License](#credits-and-license)
@@ -99,7 +99,7 @@ Looking for the desktop experience? Download **CCloud-GUI** for **Windows, Linux
 
 The app targets Android 6.0 (API 23) and above, compiles against API 37, and ships as a **universal APK** with no separate CPU-architecture packages. The interface is Persian and stays right-to-left even when the device language is English; original titles and links are always shown in their native script.
 
-> **Project status:** version `2.2.9` is the current release. Everything in this document describes the codebase on `master`, including improvements queued for the next version.
+> **Project status:** version `2.2.10` is the current release. Everything in this document describes the codebase on `master`, including improvements queued for the next version.
 
 ---
 
@@ -136,7 +136,7 @@ Every release provides two files:
 | `CCloud-{version}-universal.apk` | Universal APK that runs on all supported CPU architectures. No ABI-specific package is required. |
 | `CCloud-{version}-universal.apk.sha256` | SHA-256 checksum for verifying the downloaded APK. |
 
-For the current release (`2.2.9`) the artifact names are `CCloud-2.2.9-universal.apk` and `CCloud-2.2.9-universal.apk.sha256`.
+For the current release (`2.2.10`) the artifact names are `CCloud-2.2.10-universal.apk` and `CCloud-2.2.10-universal.apk.sha256`.
 
 ### Phone or tablet
 
@@ -156,13 +156,13 @@ For the current release (`2.2.9`) the artifact names are `CCloud-2.2.9-universal
 Linux or macOS:
 
 ```sh
-sha256sum -c CCloud-2.2.9-universal.apk.sha256
+sha256sum -c CCloud-2.2.10-universal.apk.sha256
 ```
 
 Windows PowerShell:
 
 ```powershell
-Get-FileHash .\CCloud-2.2.9-universal.apk -Algorithm SHA256
+Get-FileHash .\CCloud-2.2.10-universal.apk -Algorithm SHA256
 ```
 
 Compare the printed digest with the contents of the `.sha256` file.
@@ -568,7 +568,7 @@ For a step-by-step English walkthrough of keystore setup and signing, see [GITHU
 
 ## Changelog
 
-### Unreleased (current `master`)
+### Version 2.2.10
 
 - **Stable seekbar width:** the player's time label now reserves a fixed width and keeps showing the total duration while scrubbing, so the seekbar no longer stretches or rescales mid-touch.
 
